@@ -500,6 +500,21 @@ namespace MoreFactions
             if (activePool.Count < POOL_SIZE / 4) RefreshActivePool();
         }
 
+        // Страховка от спама "Faction X has null relation with ...": сразу после добавления фракции
+        // гарантируем, что у неё и у всех остальных есть записи отношений друг к другу.
+        // В 1.7 хранилище отношений приватное, поэтому используем публичный TryMakeInitialRelationsWith
+        public static void EnsureRelations(Faction faction)
+        {
+            foreach (var other in Find.FactionManager.AllFactions)
+            {
+                if (other == faction) continue;
+                if (faction.RelationWith(other, true) == null || other.RelationWith(faction, true) == null)
+                {
+                    faction.TryMakeInitialRelationsWith(other);
+                }
+            }
+        }
+
         private bool TrySpawnRandomSettlement(bool onRuins = false)
         {
             if (activePool.Count == 0)
@@ -573,7 +588,8 @@ namespace MoreFactions
 
             if (onRuins)
             {
-                var ruins = Find.WorldObjects.DestroyedSettlements.ToList();
+                // Руины с открытой картой (игрок сел туда грэвшипом) не занимаем: карта удалилась бы вместе с руиной
+                var ruins = Find.WorldObjects.DestroyedSettlements.Where(r => r.Map == null).ToList();
                 if (!ruins.Any())
                 {
                     if (MoreFactionsMod.settings.showDebugLogs) Log.Message("[MF] Отмена: руины не найдены.");
@@ -661,6 +677,7 @@ namespace MoreFactions
             {
                 Find.FactionManager.Add(newFaction);
             }
+            MoreFactionsManager.EnsureRelations(newFaction);
             
             // Установка отношений после добавления фракции в мир
             newFaction.TryAffectGoodwillWith(Faction.OfPlayer, startingGoodwill - newFaction.GoodwillWith(Faction.OfPlayer), false, false);
@@ -692,8 +709,8 @@ namespace MoreFactions
                 newFaction.ideos.SetPrimary(randomIdeo);
             }
             
-            // Удаляем возможные "артефакты" спавна баз от ванильного генератора
-            var artifacts = Find.WorldObjects.AllWorldObjects.Where(o => o.Faction == newFaction).ToList();
+            // Удаляем возможные "артефакты" спавна баз от ванильного генератора (кроме объектов с открытой картой)
+            var artifacts = Find.WorldObjects.AllWorldObjects.Where(o => o.Faction == newFaction && (!(o is MapParent mp) || mp.Map == null)).ToList();
             foreach (var art in artifacts) art.Destroy();
             
             Settlement newSettlement = (Settlement)WorldObjectMaker.MakeWorldObject(WorldObjectDefOf.Settlement);

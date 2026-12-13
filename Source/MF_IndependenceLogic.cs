@@ -21,11 +21,14 @@ namespace MoreFactions
             
             // 1. Поиск кандидатов
             // Проверяем все фракции, которые не являются игроком, не скрыты и не побеждены (теперь и наши "MF_" тоже!)
+            // Фракция игрока отсекается еще и по дефу и по дому на карте (иначе PColony из Empire Refactored проходит проверку IsPlayer)
             var candidates = Find.FactionManager.AllFactions
-                .Where(f => !f.IsPlayer && !f.def.hidden && !f.defeated)
+                .Where(f => !f.IsPlayer && !f.def.isPlayer && !f.def.hidden && !f.defeated)
+                .Where(f => !Find.Maps.Any(m => m.IsPlayerHome && m.Parent != null && m.Parent.Faction == f))
                 // Исключаем орбитальные и специальные фракции, которые не должны раскалываться
                 .Where(f => f.def.defName != "TradersGuild" && f.def.defName != "Salvagers")
-                .Where(f => Find.WorldObjects.Settlements.Count(s => s.Faction == f) >= MoreFactionsMod.settings.minSettlementsForIndependence)
+                // Поселения с открытой картой не считаем: пока игрок внутри, их не раскалываем
+                .Where(f => Find.WorldObjects.Settlements.Count(s => s.Faction == f && s.Map == null) >= MoreFactionsMod.settings.minSettlementsForIndependence)
                 .ToList();
 
             if (!candidates.Any())
@@ -37,7 +40,8 @@ namespace MoreFactions
             if (MoreFactionsMod.settings.showDebugLogs) Log.Message($"[MF] Сработал триггер НЕЗАВИСИМОСТИ!");
 
             Faction parentFaction = candidates.RandomElement();
-            var parentSettlements = Find.WorldObjects.Settlements.Where(s => s.Faction == parentFaction).ToList();
+            // Не трогаем поселения с открытой картой: игрок может рейдить или торговать внутри
+            var parentSettlements = Find.WorldObjects.Settlements.Where(s => s.Faction == parentFaction && s.Map == null).ToList();
             if (!parentSettlements.Any()) return;
 
             Settlement targetSettlement = parentSettlements.RandomElement();
@@ -68,14 +72,15 @@ namespace MoreFactions
                 targetTech = (TechLevel)((int)targetTech - 1);
             }
 
-            // Находим доступные дефы этого уровня
-            var techDefs = manager.activePool.Where(d => d.techLevel == targetTech).ToList();
+            // Находим доступные дефы этого уровня (только свободные: деф живой фракции менять нельзя,
+            // иначе она вместе с новым расколом меняет состав и враждебность)
+            var techDefs = availableDefs.Where(d => d.techLevel == targetTech).ToList();
             
             // Если прорыв/деградация не нашли подходящего дефа (очень редко) - берем родительский уровень
             if (techDefs.Count == 0 && targetTech != parentFaction.def.techLevel)
             {
                 targetTech = parentFaction.def.techLevel;
-                techDefs = manager.activePool.Where(d => d.techLevel == targetTech).ToList();
+                techDefs = availableDefs.Where(d => d.techLevel == targetTech).ToList();
             }
 
             if (techDefs.Count == 0)
@@ -194,6 +199,14 @@ namespace MoreFactions
             Find.WorldObjects.Add(newSettlement);
 
 
+            // Сначала добавляем в мир: до Add у фракции нет записей отношений, поэтому каждый
+            // GoodwillWith/TryAffectGoodwillWith спамит "null relation", а выставленное значение не сохраняется
+            if (!Find.FactionManager.AllFactions.Contains(newFaction))
+            {
+                Find.FactionManager.Add(newFaction);
+            }
+            MoreFactionsManager.EnsureRelations(newFaction);
+
             // Отношения с Родителем
             int currentRel = newFaction.GoodwillWith(parentFaction);
             newFaction.TryAffectGoodwillWith(parentFaction, parentRelation - currentRel, false, false);
@@ -205,12 +218,6 @@ namespace MoreFactions
                 int goodwill = Rand.Range(-100, 30);
                 newFaction.TryAffectGoodwillWith(other, goodwill, false, false);
                 other.TryAffectGoodwillWith(newFaction, goodwill, false, false);
-            }
-
-            // ТЕПЕРЬ ДОБАВЛЯЕМ В МИР (Чтобы не было уведомлений об изменении отношений)
-            if (!Find.FactionManager.AllFactions.Contains(newFaction))
-            {
-                Find.FactionManager.Add(newFaction);
             }
 
             // Отношения с Игроком после добавления в мир
