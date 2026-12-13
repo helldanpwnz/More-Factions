@@ -154,6 +154,9 @@ namespace MoreFactions
         
         // Culling: FactionID -> Tick when it was defeated
         public Dictionary<int, int> factionDefeatTicks = new Dictionary<int, int>();
+
+        // FactionID -> сдвиг базовой репутации от спавн-ролла
+        public Dictionary<int, int> factionNaturalGoodwill = new Dictionary<int, int>();
         
         private const int POOL_SIZE = 100;
         private bool initialized = false;
@@ -352,6 +355,7 @@ namespace MoreFactions
                         hybridXenoLabels.Remove(loadID);
                         hybridXenoGenes.Remove(loadID);
                         mutatedXenos.Remove(loadID);
+                        factionNaturalGoodwill.Remove(loadID);
                         factionDefeatTicks.Remove(loadID);
                         
                         // Очистка самой "скорлупки" прямо в памяти (defsByName)
@@ -681,6 +685,9 @@ namespace MoreFactions
             
             // Установка отношений после добавления фракции в мир
             newFaction.TryAffectGoodwillWith(Faction.OfPlayer, startingGoodwill - newFaction.GoodwillWith(Faction.OfPlayer), false, false);
+
+            // Базовая репутация: спавн-ролл как сдвиг (см. MF_NaturalGoodwillPatch)
+            factionNaturalGoodwill[newFaction.loadID] = startingGoodwill;
             
             // --- ГЕНЕТИЧЕСКАЯ ЭВОЛЮЦИЯ (ЗАГЛУШКИ) ---
             if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f)
@@ -762,6 +769,7 @@ namespace MoreFactions
             Scribe_Collections.Look(ref hybridXenoLabels, "hybridXenoLabels", LookMode.Value, LookMode.Value);
             Scribe_Collections.Look(ref hybridXenoDefNames, "hybridXenoDefNames", LookMode.Value, LookMode.Value);
             Scribe_Collections.Look(ref factionDefeatTicks, "factionDefeatTicks", LookMode.Value, LookMode.Value);
+            Scribe_Collections.Look(ref factionNaturalGoodwill, "factionNaturalGoodwill", LookMode.Value, LookMode.Value);
             
             if (savedLabels == null) savedLabels = new Dictionary<string, string>();
             if (savedDescriptions == null) savedDescriptions = new Dictionary<string, string>();
@@ -774,6 +782,7 @@ namespace MoreFactions
             if (hybridXenoLabels == null) hybridXenoLabels = new Dictionary<int, string>();
             if (hybridXenoDefNames == null) hybridXenoDefNames = new Dictionary<int, string>();
             if (factionDefeatTicks == null) factionDefeatTicks = new Dictionary<int, int>();
+            if (factionNaturalGoodwill == null) factionNaturalGoodwill = new Dictionary<int, int>();
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {

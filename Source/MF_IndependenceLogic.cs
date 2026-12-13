@@ -223,6 +223,9 @@ namespace MoreFactions
             // Отношения с Игроком после добавления в мир
             newFaction.TryAffectGoodwillWith(Faction.OfPlayer, startingGoodwill - newFaction.GoodwillWith(Faction.OfPlayer), false, false);
 
+            // Базовая репутация: спавн-ролл как сдвиг (см. MF_NaturalGoodwillPatch)
+            manager.factionNaturalGoodwill[newFaction.loadID] = startingGoodwill;
+
             // 5. Уведомление
             string titleKey = "MF_IndependenceLetterTitle_" + relKey;
             if (!string.IsNullOrEmpty(techSuffix))
