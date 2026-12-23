@@ -1,141 +1,50 @@
 diff --git a/1.7/Assemblies/More Factions.dll b/1.7/Assemblies/More Factions.dll
-index 05d3b2a..8016a84 100644
+index 8016a84..7fcf230 100644
 Binary files a/1.7/Assemblies/More Factions.dll and b/1.7/Assemblies/More Factions.dll differ
-diff --git a/Source/MF_Events.cs b/Source/MF_Events.cs
-new file mode 100644
-index 0000000..7ea3e51
---- /dev/null
-+++ b/Source/MF_Events.cs
-@@ -0,0 +1,52 @@
-+using System;
-+using RimWorld;
-+using RimWorld.Planet;
-+using Verse;
-+
-+namespace MoreFactions
-+{
-+    /// <summary>
-+    /// Данные о только что заспавненной фракции. Передаётся подписчикам MF_Events.OnFactionSpawned.
-+    /// Поля письма (Letter*) можно менять, чтобы кастомизировать уведомление, либо задать
-+    /// SuppressDefaultLetter = true, чтобы полностью его подавить.
-+    /// </summary>
-+    public class MF_SpawnContext
-+    {
-+        public Faction Faction;
-+        public Settlement Settlement;
-+
-+        /// <summary>Новый гибридный ксенотип или null, если гибрид не создавался.</summary>
-+        public XenotypeDef NewHybridXenotype;
-+
-+        /// <summary>true, если фракция появилась через раскол (независимость).</summary>
-+        public bool IsIndependence;
-+        public bool IsOnRuins;
-+
-+        /// <summary>Родительская фракция (только для раскола).</summary>
-+        public Faction ParentFaction;
-+
-+        /// <summary>"Hostile", "Neutral" или "Ally" (только для раскола).</summary>
-+        public string ParentRelationKey;
-+
-+        /// <summary>"Advance", "Regress" или "".</summary>
-+        public string TechChange = "";
-+
-+        public string LetterTitle;
-+        public string LetterDescription;
-+        public LetterDef LetterDef = LetterDefOf.NeutralEvent;
-+
-+        /// <summary>true — стандартное письмо о появлении фракции не отправляется.</summary>
-+        public bool SuppressDefaultLetter = false;
-+    }
-+
-+    /// <summary>
-+    /// Публичные события для аддонов. Не имеет зависимостей; без подписчиков поведение мода не меняется.
-+    /// </summary>
-+    public static class MF_Events
-+    {
-+        /// <summary>Вызывается после полного спавна фракции, перед отправкой письма.</summary>
-+        public static event Action<MF_SpawnContext> OnFactionSpawned;
-+
-+        public static void RaiseFactionSpawned(MF_SpawnContext ctx) => OnFactionSpawned?.Invoke(ctx);
-+    }
-+}
-diff --git a/Source/MF_IndependenceLogic.cs b/Source/MF_IndependenceLogic.cs
-index 995a662..e757c1d 100644
---- a/Source/MF_IndependenceLogic.cs
-+++ b/Source/MF_IndependenceLogic.cs
-@@ -128,9 +128,10 @@ namespace MoreFactions
-             MF_FactionRandomizer.Randomize(newFaction, parentXenos, fixedPermEnemy: isPirate);
-             
-             // --- ГЕНЕТИЧЕСКАЯ ЭВОЛЮЦИЯ (ЗАГЛУШКИ) ---
-+            XenotypeDef evolutionXeno = null;
-             if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f)
-             {
--                XenotypeDef evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, parentXenos);
-+                evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, parentXenos);
-                 MF_XenotypeUtility.SetFactionXenotype(newFaction, evolutionXeno, true);
-                 if (evolutionXeno != null)
-                 {
-@@ -248,7 +249,23 @@ namespace MoreFactions
-             string title = titleKey.Translate(newFaction.Name);
-             string description = textKey.Translate(newFaction.Name, parentFaction.Name, newSettlement.Name, ("MF_Relation_" + relKey).Translate());
- 
--            MF_EventManager.Fire("MF_RandomSettlement", title, description, LetterDefOf.NeutralEvent, newSettlement);
-+            // Точка расширения для аддонов: подписчики могут изменить/подавить письмо
-+            var ctx = new MF_SpawnContext
-+            {
-+                Faction = newFaction,
-+                Settlement = newSettlement,
-+                NewHybridXenotype = evolutionXeno,
-+                IsIndependence = true,
-+                ParentFaction = parentFaction,
-+                ParentRelationKey = relKey,
-+                TechChange = techSuffix.TrimStart('_'),
-+                LetterTitle = title,
-+                LetterDescription = description
-+            };
-+            MF_Events.RaiseFactionSpawned(ctx);
-+
-+            if (!ctx.SuppressDefaultLetter)
-+                MF_EventManager.Fire("MF_RandomSettlement", ctx.LetterTitle, ctx.LetterDescription, ctx.LetterDef, newSettlement);
-             manager.OnFactionUsed(randomDef);
- 
-             if (MoreFactionsMod.settings.showDebugLogs)
 diff --git a/Source/MF_Main.cs b/Source/MF_Main.cs
-index bf4d935..5ba6dac 100644
+index 5ba6dac..24f2728 100644
 --- a/Source/MF_Main.cs
 +++ b/Source/MF_Main.cs
-@@ -690,9 +690,10 @@ namespace MoreFactions
-             factionNaturalGoodwill[newFaction.loadID] = startingGoodwill;
-             
-             // --- ГЕНЕТИЧЕСКАЯ ЭВОЛЮЦИЯ (ЗАГЛУШКИ) ---
-+            XenotypeDef evolutionXeno = null;
-             if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f)
-             {
--                XenotypeDef evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, newFaction.def.xenotypeSet);
-+                evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, newFaction.def.xenotypeSet);
-                 MF_XenotypeUtility.SetFactionXenotype(newFaction, evolutionXeno, false);
-                 if (evolutionXeno != null)
-                 {
-@@ -740,7 +741,21 @@ namespace MoreFactions
-                 ? "MF_SpawnDescription_WithName".Translate(desc, newSettlement.Name)
-                 : "MF_SpawnDescription_Default".Translate(newSettlement.Name);
- 
--            MF_EventManager.Fire("MF_RandomSettlement", title, description, LetterDefOf.NeutralEvent, newSettlement);
-+            // Точка расширения для аддонов: подписчики могут изменить/подавить письмо
-+            var ctx = new MF_SpawnContext
-+            {
-+                Faction = newFaction,
-+                Settlement = newSettlement,
-+                NewHybridXenotype = evolutionXeno,
-+                IsIndependence = false,
-+                IsOnRuins = onRuins,
-+                LetterTitle = title,
-+                LetterDescription = description
-+            };
-+            MF_Events.RaiseFactionSpawned(ctx);
+@@ -365,6 +365,7 @@ namespace MoreFactions
+                             var def = defsByName[oldDefName];
+                             def.label = "Hybrid";
+                             def.description = "MF_HybridDescriptionBase".Translate();
++                            def.descriptionShort = def.description;
+                             def.genes = new List<GeneDef>();
+                         }
+                         
+@@ -469,11 +470,14 @@ namespace MoreFactions
+                     
+                     if (savedDescriptions.TryGetValue(defName, out string desc))
+                         def.description = desc;
++                    def.descriptionShort = desc;
+                     
+                     if (savedGenes.TryGetValue(defName, out GeneListWrapper wrapper) && wrapper != null)
+                         def.genes = wrapper.geneNames.Select(name => DefDatabase<GeneDef>.GetNamed(name, false)).Where(g => g != null).ToList(); 
+                     
+                     def.inheritable = true;
 +
-+            if (!ctx.SuppressDefaultLetter)
-+                MF_EventManager.Fire("MF_RandomSettlement", ctx.LetterTitle, ctx.LetterDescription, ctx.LetterDef, newSettlement);
-             
-             OnFactionUsed(randomDef);
-             
++                    try { typeof(Def).GetMethod("ClearCachedData", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(def, null); } catch { }
+                 }
+             }
+         }
+@@ -491,6 +495,7 @@ namespace MoreFactions
+             {
+                 def.label = "Hybrid";
+                 def.description = "MF_HybridDescriptionBase".Translate();
++                def.descriptionShort = def.description;
+                 def.genes = new List<GeneDef>();
+                 def.inheritable = true;
+                 try { typeof(Def).GetMethod("ClearCachedData", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(def, null); } catch { }
+diff --git a/Source/MF_XenotypeUtility.cs b/Source/MF_XenotypeUtility.cs
+index 47fcaf7..bea3dda 100644
+--- a/Source/MF_XenotypeUtility.cs
++++ b/Source/MF_XenotypeUtility.cs
+@@ -160,6 +160,7 @@ namespace MoreFactions
+             // 6. Настройка объекта
+             placeholder.label = GenerateHybridName();
+             placeholder.description = GenerateHybridDescription(parentSet, placeholder.label);
++            placeholder.descriptionShort = placeholder.description;
+             placeholder.genes = resultGenes.Distinct().ToList();
+             placeholder.inheritable = true;
+ 

@@ -365,6 +365,7 @@ namespace MoreFactions
                             var def = defsByName[oldDefName];
                             def.label = "Hybrid";
                             def.description = "MF_HybridDescriptionBase".Translate();
+                            def.descriptionShort = def.description;
                             def.genes = new List<GeneDef>();
                         }
                         
@@ -468,12 +469,17 @@ namespace MoreFactions
                     def.label = kvp.Value;
                     
                     if (savedDescriptions.TryGetValue(defName, out string desc))
+                    {
                         def.description = desc;
+                        def.descriptionShort = desc;
+                    }
                     
                     if (savedGenes.TryGetValue(defName, out GeneListWrapper wrapper) && wrapper != null)
                         def.genes = wrapper.geneNames.Select(name => DefDatabase<GeneDef>.GetNamed(name, false)).Where(g => g != null).ToList(); 
                     
                     def.inheritable = true;
+
+                    try { typeof(Def).GetMethod("ClearCachedData", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(def, null); } catch { }
                 }
             }
         }
@@ -491,6 +497,7 @@ namespace MoreFactions
             {
                 def.label = "Hybrid";
                 def.description = "MF_HybridDescriptionBase".Translate();
+                def.descriptionShort = def.description;
                 def.genes = new List<GeneDef>();
                 def.inheritable = true;
                 try { typeof(Def).GetMethod("ClearCachedData", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(def, null); } catch { }

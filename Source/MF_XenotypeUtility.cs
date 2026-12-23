@@ -160,6 +160,7 @@ namespace MoreFactions
             // 6. Настройка объекта
             placeholder.label = GenerateHybridName();
             placeholder.description = GenerateHybridDescription(parentSet, placeholder.label);
+            placeholder.descriptionShort = placeholder.description;
             placeholder.genes = resultGenes.Distinct().ToList();
             placeholder.inheritable = true;
 
