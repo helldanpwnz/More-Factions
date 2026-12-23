@@ -690,9 +690,10 @@ namespace MoreFactions
             factionNaturalGoodwill[newFaction.loadID] = startingGoodwill;
             
             // --- ГЕНЕТИЧЕСКАЯ ЭВОЛЮЦИЯ (ЗАГЛУШКИ) ---
+            XenotypeDef evolutionXeno = null;
             if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f)
             {
-                XenotypeDef evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, newFaction.def.xenotypeSet);
+                evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, newFaction.def.xenotypeSet);
                 MF_XenotypeUtility.SetFactionXenotype(newFaction, evolutionXeno, false);
                 if (evolutionXeno != null)
                 {
@@ -740,7 +741,21 @@ namespace MoreFactions
                 ? "MF_SpawnDescription_WithName".Translate(desc, newSettlement.Name)
                 : "MF_SpawnDescription_Default".Translate(newSettlement.Name);
 
-            MF_EventManager.Fire("MF_RandomSettlement", title, description, LetterDefOf.NeutralEvent, newSettlement);
+            // Точка расширения для аддонов: подписчики могут изменить/подавить письмо
+            var ctx = new MF_SpawnContext
+            {
+                Faction = newFaction,
+                Settlement = newSettlement,
+                NewHybridXenotype = evolutionXeno,
+                IsIndependence = false,
+                IsOnRuins = onRuins,
+                LetterTitle = title,
+                LetterDescription = description
+            };
+            MF_Events.RaiseFactionSpawned(ctx);
+
+            if (!ctx.SuppressDefaultLetter)
+                MF_EventManager.Fire("MF_RandomSettlement", ctx.LetterTitle, ctx.LetterDescription, ctx.LetterDef, newSettlement);
             
             OnFactionUsed(randomDef);
             

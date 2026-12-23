@@ -128,9 +128,10 @@ namespace MoreFactions
             MF_FactionRandomizer.Randomize(newFaction, parentXenos, fixedPermEnemy: isPirate);
             
             // --- ГЕНЕТИЧЕСКАЯ ЭВОЛЮЦИЯ (ЗАГЛУШКИ) ---
+            XenotypeDef evolutionXeno = null;
             if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f)
             {
-                XenotypeDef evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, parentXenos);
+                evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, parentXenos);
                 MF_XenotypeUtility.SetFactionXenotype(newFaction, evolutionXeno, true);
                 if (evolutionXeno != null)
                 {
@@ -248,7 +249,23 @@ namespace MoreFactions
             string title = titleKey.Translate(newFaction.Name);
             string description = textKey.Translate(newFaction.Name, parentFaction.Name, newSettlement.Name, ("MF_Relation_" + relKey).Translate());
 
-            MF_EventManager.Fire("MF_RandomSettlement", title, description, LetterDefOf.NeutralEvent, newSettlement);
+            // Точка расширения для аддонов: подписчики могут изменить/подавить письмо
+            var ctx = new MF_SpawnContext
+            {
+                Faction = newFaction,
+                Settlement = newSettlement,
+                NewHybridXenotype = evolutionXeno,
+                IsIndependence = true,
+                ParentFaction = parentFaction,
+                ParentRelationKey = relKey,
+                TechChange = techSuffix.TrimStart('_'),
+                LetterTitle = title,
+                LetterDescription = description
+            };
+            MF_Events.RaiseFactionSpawned(ctx);
+
+            if (!ctx.SuppressDefaultLetter)
+                MF_EventManager.Fire("MF_RandomSettlement", ctx.LetterTitle, ctx.LetterDescription, ctx.LetterDef, newSettlement);
             manager.OnFactionUsed(randomDef);
 
             if (MoreFactionsMod.settings.showDebugLogs)
