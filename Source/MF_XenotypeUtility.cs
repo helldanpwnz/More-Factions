@@ -323,6 +323,13 @@ private static string GenerateHybridName()
             return null;
         }
 
+        /// <summary>Есть ли во фракции свободный слот под ещё один ксенотип (лимит maxXenotypesPerFaction).</summary>
+        public static bool HasXenotypeSlot(Faction faction)
+        {
+            int count = faction?.def?.xenotypeSet?.Count ?? 0;
+            return count < MoreFactionsMod.settings.maxXenotypesPerFaction;
+        }
+
         public static void SetFactionXenotype(Faction faction, XenotypeDef xenoDef, bool isIndependence)
         {
             if (faction == null || faction.def?.xenotypeSet == null) return;
@@ -375,8 +382,12 @@ private static string GenerateHybridName()
                                         .Take(Rand.RangeInclusive(1, 2))
                                         .ToList();
 
+                    // Лимит видов: 1 - сам новый гибрид, остальное - мигранты
+                    int maxKinds = MoreFactionsMod.settings.maxXenotypesPerFaction;
                     foreach (var wh in worldHybrids)
                     {
+                        if (1 + newList.Count >= maxKinds) break;
+
                         float weight = Rand.Range(0.05f, 0.20f);
                         var migratorChance = Activator.CreateInstance(chanceType);
                         AccessTools.Field(chanceType, "xenotype").SetValue(migratorChance, wh);

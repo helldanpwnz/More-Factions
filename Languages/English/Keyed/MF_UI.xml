@@ -20,6 +20,18 @@
   <MF_HybridMode_OnlyInheritable>Inherit only heritable genes (Balance)</MF_HybridMode_OnlyInheritable>
   <MF_HybridMode_SeparateCategories>Keep dominant type (Heritable or Xeno)</MF_HybridMode_SeparateCategories>
   <MF_HybridMode_AllInheritable>All genes become heritable (Chaos)</MF_HybridMode_AllInheritable>
+  <MF_Setting_MaxXenotypesPerFaction>Max xenotype kinds per faction (Random spawn): {0}</MF_Setting_MaxXenotypesPerFaction>
+  <MF_Setting_Evolution_Title>Evolution</MF_Setting_Evolution_Title>
+  <MF_Setting_Evolution_Enabled>Enable xenotype evolution</MF_Setting_Evolution_Enabled>
+  <MF_Setting_Evolution_Enabled_Desc>Xenotype shares within factions shift over time according to fitness: climate, health, combat losses and other factors. Off - the mod behaves as before.</MF_Setting_Evolution_Enabled_Desc>
+  <MF_Setting_Evolution_Vanilla>Evolve vanilla and third-party factions</MF_Setting_Evolution_Vanilla>
+  <MF_Setting_Evolution_Vanilla_Desc>Off: only More Factions factions evolve. On: every faction with xenotypes takes part.</MF_Setting_Evolution_Vanilla_Desc>
+  <MF_Setting_Evolution_Interval>Recalculation interval: {0} h</MF_Setting_Evolution_Interval>
+  <MF_Setting_Evolution_MaxShift>Max share shift per cycle: {0}%</MF_Setting_Evolution_MaxShift>
+  <MF_Setting_Evolution_Strict>Strict faction xenotype matching</MF_Setting_Evolution_Strict>
+  <MF_Setting_Evolution_Strict_Desc>Ignores per-role (PawnKindDef) xenotype overrides and spawns pawns strictly using the faction's xenotype percentages. Fixes the Empire spawning Hussars/Baseliners despite evolution. Downside: removes specialized role xenotypes from Empire troops and some race mods. Does not affect quest or unique pawns.</MF_Setting_Evolution_Strict_Desc>
+  <MF_Setting_Evolution_Migration>Migration chance per cycle: {0}%</MF_Setting_Evolution_Migration>
+  <MF_Setting_Evolution_GenePool>Chance for new factions to inherit a successful hybrid: {0}%</MF_Setting_Evolution_GenePool>
   <MF_Setting_MigrationChanceRandom>Hybrid migration chance (Random spawn): {0}%</MF_Setting_MigrationChanceRandom>
   <MF_Setting_MigrationChanceIndependence>Hybrid migration chance (On split): {0}%</MF_Setting_MigrationChanceIndependence>
   

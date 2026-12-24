@@ -143,6 +143,9 @@ namespace MoreFactions
         public static Dictionary<TechLevel, int> maxIconCounts = new Dictionary<TechLevel, int>();
         public Dictionary<int, MF_XenoSaveData> mutatedXenos = new Dictionary<int, MF_XenoSaveData>();
 
+        // Состояние эволюции ксенотипов (MF_XenotypeEvolution)
+        public MF_EvolutionState evolutionState = new MF_EvolutionState();
+
         // Persistent storage for dynamic xenotypes (indexed by defName)
         public Dictionary<string, string> savedLabels = new Dictionary<string, string>();
         public Dictionary<string, string> savedDescriptions = new Dictionary<string, string>();
@@ -188,6 +191,9 @@ namespace MoreFactions
         public override void FinalizeInit(bool fromLoad)
         {
             base.FinalizeInit(fromLoad);
+
+            // Сторонние дефы: сначала откат к исходным xenotypeSet, чтобы мутации не текли между сейвами
+            MF_XenotypeEvolution.RollbackVanillaDefs(this);
             
             // КРИТИЧЕСКИЙ СБРОС: Перед восстановлением нужно сбросить ВСЕ дефы в дефолтное состояние (скрытые).
             // Это решает проблему "утечки" данных из прошлого сейва в текущую сессию RAM.
@@ -239,6 +245,9 @@ namespace MoreFactions
                 }
             }
 
+            // Сохраненная эволюция накатывается поверх восстановленного состава
+            MF_XenotypeEvolution.ApplyEvolvedSets(this);
+
             // 3. Восстанавливаем динамические данные (labels, genes, descriptions) для всех заглушек
             RestoreXenotypes();
 
@@ -272,6 +281,9 @@ namespace MoreFactions
 
             // Ежедневная проверка Culling-системы
             if (currentTick % 60000 == 0 && initialized) PerformCulling();
+
+            // Эволюция ксенотипов (свой интервал проверяет сама)
+            MF_XenotypeEvolution.Tick(this, currentTick);
 
             if (!initialized && currentTick > 100)
             {
@@ -347,6 +359,9 @@ namespace MoreFactions
                         if (fac != null && usedDefs.Contains(fac.def)) usedDefs.Remove(fac.def);
 
                         string oldDefName = hybridXenoDefNames[loadID];
+
+                        // Гибрид мог перейти другой фракции через генофонд - его гены очищать нельзя
+                        if (MF_XenotypeEvolution.IsHybridInUse(oldDefName, loadID)) continue;
                         savedGenes.Remove(oldDefName);
                         savedLabels.Remove(oldDefName);
                         savedDescriptions.Remove(oldDefName);
@@ -696,9 +711,14 @@ namespace MoreFactions
             // Базовая репутация: спавн-ролл как сдвиг (см. MF_NaturalGoodwillPatch)
             factionNaturalGoodwill[newFaction.loadID] = startingGoodwill;
             
+            // Мировой генофонд: новая фракция может унаследовать успешный гибрид (см. MF_XenotypeEvolution)
+            MF_XenotypeEvolution.TryApplyGenePool(newFaction, this);
+
             // --- ГЕНЕТИЧЕСКАЯ ЭВОЛЮЦИЯ (ЗАГЛУШКИ) ---
             XenotypeDef evolutionXeno = null;
-            if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f)
+            // Ролл всегда делается, чтобы не сдвигать ГСЧ; при достижении лимита видов гибрид не создаётся
+            if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f
+                && MF_XenotypeUtility.HasXenotypeSlot(newFaction))
             {
                 evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, newFaction.def.xenotypeSet);
                 MF_XenotypeUtility.SetFactionXenotype(newFaction, evolutionXeno, false);
@@ -792,7 +812,9 @@ namespace MoreFactions
             Scribe_Collections.Look(ref hybridXenoDefNames, "hybridXenoDefNames", LookMode.Value, LookMode.Value);
             Scribe_Collections.Look(ref factionDefeatTicks, "factionDefeatTicks", LookMode.Value, LookMode.Value);
             Scribe_Collections.Look(ref factionNaturalGoodwill, "factionNaturalGoodwill", LookMode.Value, LookMode.Value);
+            Scribe_Deep.Look(ref evolutionState, "evolutionState");
             
+            if (evolutionState == null) evolutionState = new MF_EvolutionState();
             if (savedLabels == null) savedLabels = new Dictionary<string, string>();
             if (savedDescriptions == null) savedDescriptions = new Dictionary<string, string>();
             if (savedGenes == null) savedGenes = new Dictionary<string, GeneListWrapper>();

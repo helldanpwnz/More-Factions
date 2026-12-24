@@ -35,6 +35,16 @@ namespace MoreFactions
         public int hybridGroupsMax = 3; // Maximum archetypes to mix
         public float hybridIndependenceChance = 15f; // Chance for hybrid squads in independence split
         public int hybridIndependenceCount = 2; // Archetypes to mix in independence split
+        public int maxXenotypesPerFaction = 10; // Cap on xenotype kinds per randomly spawned faction
+
+        // Эволюция ксенотипов живых фракций
+        public bool evolutionEnabled = false;
+        public bool evolutionVanillaFactions = false;
+        public int evolutionIntervalHours = 360;
+        public int evolutionMaxShift = 3;
+        public int evolutionGenePoolChance = 30;
+        public int evolutionMigrationChance = 5;
+        public bool strictFactionXenotypes = false;
         public int maxFactionsCount = 20; // Maximum number of factions from this mod in the world
 
         // Генетическая Эволюция
@@ -109,6 +119,14 @@ namespace MoreFactions
             Scribe_Values.Look(ref allowArchiteGenes, "allowArchiteGenes", false);
             Scribe_Values.Look(ref minMetabolism, "minMetabolism", -10);
             Scribe_Values.Look(ref maxNewGenes, "maxNewGenes", 2);
+            Scribe_Values.Look(ref maxXenotypesPerFaction, "maxXenotypesPerFaction", 10);
+            Scribe_Values.Look(ref evolutionEnabled, "evolutionEnabled", false);
+            Scribe_Values.Look(ref evolutionVanillaFactions, "evolutionVanillaFactions", false);
+            Scribe_Values.Look(ref evolutionIntervalHours, "evolutionIntervalHours", 360);
+            Scribe_Values.Look(ref evolutionMaxShift, "evolutionMaxShift", 3);
+            Scribe_Values.Look(ref evolutionGenePoolChance, "evolutionGenePoolChance", 30);
+            Scribe_Values.Look(ref evolutionMigrationChance, "evolutionMigrationChance", 5);
+            Scribe_Values.Look(ref strictFactionXenotypes, "strictFactionXenotypes", false);
 
             Scribe_Collections.Look(ref enabledArchetypes, "enabledArchetypes", LookMode.Value, LookMode.Value);
             if (enabledArchetypes == null) enabledArchetypes = new Dictionary<string, bool>();
@@ -134,6 +152,7 @@ namespace MoreFactions
         private static Vector2 scrollPosition = Vector2.zero;
         private static bool showArchetypeSettings = false;
         private static bool showXenotypeSettings = false;
+        private static bool showEvolutionSettings = false;
         private static Dictionary<TechLevel, bool> showXenoTech = new Dictionary<TechLevel, bool>();
         
         public MoreFactionsMod(ModContentPack content) : base(content)
@@ -162,6 +181,10 @@ namespace MoreFactions
             listing.CheckboxLabeled("MF_Setting_EnableUIPatch".Translate(), ref settings.enableUIPatch, "MF_Setting_EnableUIPatch_Tip".Translate());
             listing.CheckboxLabeled("MF_OnlyExistingXenotypes".Translate(), ref settings.onlyExistingXenotypes, "MF_OnlyExistingXenotypes_Desc".Translate());
             listing.CheckboxLabeled("MF_GenerateHybrids".Translate(), ref settings.generateHybrids, "MF_GenerateHybrids_Desc".Translate());
+            // Вне блока generateHybrids: лимит касается состава фракции независимо от гибридов
+            listing.Label("  " + "MF_Setting_MaxXenotypesPerFaction".Translate(settings.maxXenotypesPerFaction));
+            settings.maxXenotypesPerFaction = (int)listing.Slider(settings.maxXenotypesPerFaction, 1f, 10f);
+
             if (settings.generateHybrids)
             {
                 listing.Label("  " + "MF_Setting_HybridInheritanceMode".Translate());
@@ -225,6 +248,7 @@ namespace MoreFactions
             if (prVal != settings.playerRelationPermHostileChance) AdjustPlayerRelationWeights(2, prVal);
 
             listing.Gap(12f);
+            DrawEvolutionSection(listing, ref scrollViewRect);
             DrawXenotypeSection(listing, ref scrollViewRect);
             DrawArchetypeSection(listing, ref scrollViewRect);
             listing.GapLine(24f);
@@ -344,6 +368,14 @@ namespace MoreFactions
                 settings.allowArchiteGenes = false;
                 settings.minMetabolism = -10;
                 settings.maxNewGenes = 2;
+                settings.maxXenotypesPerFaction = 10;
+                settings.evolutionEnabled = false;
+                settings.evolutionVanillaFactions = false;
+                settings.evolutionIntervalHours = 360;
+                settings.evolutionMaxShift = 3;
+                settings.evolutionGenePoolChance = 30;
+                settings.evolutionMigrationChance = 5;
+                settings.strictFactionXenotypes = false;
 
                 settings.enabledArchetypes.Clear();
                 settings.enabledXenotypes.Clear();
@@ -398,6 +430,40 @@ namespace MoreFactions
             listing.Label("MF_Setting_WeightUltra".Translate() + ": " + settings.weightUltra.ToString("F0") + "%");
             val = listing.Slider(settings.weightUltra, 0f, 100f);
             if (val != settings.weightUltra) AdjustWeights(4, val);
+        }
+
+        private void DrawEvolutionSection(Listing_Standard listing, ref Rect scrollViewRect)
+        {
+            string suffix = showEvolutionSettings ? " [^]" : " [v]";
+            if (listing.ButtonText("MF_Setting_Evolution_Title".Translate() + suffix))
+            {
+                showEvolutionSettings = !showEvolutionSettings;
+            }
+
+            if (showEvolutionSettings)
+            {
+                listing.GapLine();
+                scrollViewRect.height += 300f;
+
+                listing.CheckboxLabeled("  " + "MF_Setting_Evolution_Enabled".Translate(), ref settings.evolutionEnabled, "MF_Setting_Evolution_Enabled_Desc".Translate());
+                listing.CheckboxLabeled("  " + "MF_Setting_Evolution_Vanilla".Translate(), ref settings.evolutionVanillaFactions, "MF_Setting_Evolution_Vanilla_Desc".Translate());
+
+                listing.Gap(4f);
+                listing.Label("  " + "MF_Setting_Evolution_Interval".Translate(settings.evolutionIntervalHours));
+                settings.evolutionIntervalHours = (int)listing.Slider(settings.evolutionIntervalHours, 1f, 1000f);
+
+                listing.Label("  " + "MF_Setting_Evolution_MaxShift".Translate(settings.evolutionMaxShift));
+                settings.evolutionMaxShift = (int)listing.Slider(settings.evolutionMaxShift, 1f, 15f);
+
+                listing.Label("  " + "MF_Setting_Evolution_GenePool".Translate(settings.evolutionGenePoolChance));
+                settings.evolutionGenePoolChance = (int)listing.Slider(settings.evolutionGenePoolChance, 0f, 100f);
+
+                listing.Label("  " + "MF_Setting_Evolution_Migration".Translate(settings.evolutionMigrationChance));
+                settings.evolutionMigrationChance = (int)listing.Slider(settings.evolutionMigrationChance, 0f, 50f);
+
+                listing.Gap(4f);
+                listing.CheckboxLabeled("  " + "MF_Setting_Evolution_Strict".Translate(), ref settings.strictFactionXenotypes, "MF_Setting_Evolution_Strict_Desc".Translate());
+            }
         }
 
         private void DrawArchetypeSection(Listing_Standard listing, ref Rect scrollViewRect)

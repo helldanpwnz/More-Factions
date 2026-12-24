@@ -20,6 +20,18 @@
   <MF_HybridMode_OnlyInheritable>Наследовать только наследственные гены (баланс)</MF_HybridMode_OnlyInheritable>
   <MF_HybridMode_SeparateCategories>Сохранять тип доминанта (насл. или ксено)</MF_HybridMode_SeparateCategories>
   <MF_HybridMode_AllInheritable>Все гены становятся наследственными (хаос)</MF_HybridMode_AllInheritable>
+  <MF_Setting_MaxXenotypesPerFaction>Макс. ксенотипов во фракции (Случайный спавн): {0}</MF_Setting_MaxXenotypesPerFaction>
+  <MF_Setting_Evolution_Title>Эволюция</MF_Setting_Evolution_Title>
+  <MF_Setting_Evolution_Enabled>Включить эволюцию ксенотипов</MF_Setting_Evolution_Enabled>
+  <MF_Setting_Evolution_Enabled_Desc>Доли ксенотипов во фракциях меняются со временем в зависимости от приспособленности видов: климата, здоровья, потерь в боях и других факторов. Выключено — мод работает как раньше.</MF_Setting_Evolution_Enabled_Desc>
+  <MF_Setting_Evolution_Vanilla>Эволюция ванильных и сторонних фракций</MF_Setting_Evolution_Vanilla>
+  <MF_Setting_Evolution_Vanilla_Desc>Если выключено, эволюционируют только фракции More Factions. Если включено — все фракции с ксенотипами.</MF_Setting_Evolution_Vanilla_Desc>
+  <MF_Setting_Evolution_Interval>Интервал пересчёта: {0} ч</MF_Setting_Evolution_Interval>
+  <MF_Setting_Evolution_MaxShift>Макс. сдвиг доли за цикл: {0}%</MF_Setting_Evolution_MaxShift>
+  <MF_Setting_Evolution_Strict>Строгое соответствие ксенотипам фракции</MF_Setting_Evolution_Strict>
+  <MF_Setting_Evolution_Strict_Desc>Игнорирует отдельные ксенотипы должностей (PawnKindDef) и спавнит пешек строго по процентам фракции. Решает проблему Империи (где солдаты и знать принудительно спавнятся гусарами/первозданными поверх эволюции). Минус: убирает особые ксенотипы у специализированных юнитов Империи и некоторых модов на расы. Квестовых и уникальных пешек не затрагивает.</MF_Setting_Evolution_Strict_Desc>
+  <MF_Setting_Evolution_Migration>Шанс миграции за цикл: {0}%</MF_Setting_Evolution_Migration>
+  <MF_Setting_Evolution_GenePool>Шанс наследования успешного гибрида новыми фракциями: {0}%</MF_Setting_Evolution_GenePool>
   <MF_Setting_MigrationChanceRandom>Шанс миграции гибридов (Случасйный спавн): {0}%</MF_Setting_MigrationChanceRandom>
   <MF_Setting_MigrationChanceIndependence>Шанс миграции гибридов (При расколе): {0}%</MF_Setting_MigrationChanceIndependence>
   

@@ -322,7 +322,7 @@ namespace MoreFactions
             var entries = new List<Tuple<XenotypeDef, float>>();
             if (random)
             {
-                int maxCount = Rand.RangeInclusive(1, 10);
+                int maxCount = Rand.RangeInclusive(1, System.Math.Max(1, MoreFactionsMod.settings.maxXenotypesPerFaction));
                 float prob = 1.0f;
                 var pool = DefDatabase<XenotypeDef>.AllDefs.Where(x => IsXenotypeAllowed(x, tech)).InRandomOrder().ToList();
                 
@@ -429,7 +429,9 @@ namespace MoreFactions
             }
 
             // --- ШАНС 20%: Миграция (Приток совершенно нового вида) ---
-            if (Rand.Value < 0.20f)
+            // Шанс берется из слайдеров «Шанс миграции гибридов» (раньше был хардкод 20%)
+            float migrationChance = random ? MoreFactionsMod.settings.migrationChanceRandom : MoreFactionsMod.settings.migrationChanceIndependence;
+            if (Rand.Value < migrationChance / 100f)
             {
                 var allXenoList = DefDatabase<XenotypeDef>.AllDefs.Where(x => IsXenotypeAllowed(x, tech)).ToList();
                 
@@ -441,7 +443,13 @@ namespace MoreFactions
 
                 if (allXenoList.Count > 0)
                 {
-                    XenotypeDef newArrival = allXenoList.RandomElement();
+                    XenotypeDef newArrival;
+                    if (newList.Count >= MoreFactionsMod.settings.maxXenotypesPerFaction)
+                    {
+                        // Лимит видов достигнут: мигранты усиливают один из существующих видов
+                        newArrival = AccessTools.Field(entryType, "xenotype").GetValue(newList[Rand.Range(0, newList.Count)]) as XenotypeDef;
+                    }
+                    else newArrival = allXenoList.RandomElement();
                     float currentWeightSum = 0f;
                     object existingEntry = null;
 

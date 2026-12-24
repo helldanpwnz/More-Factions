@@ -129,7 +129,9 @@ namespace MoreFactions
             
             // --- ГЕНЕТИЧЕСКАЯ ЭВОЛЮЦИЯ (ЗАГЛУШКИ) ---
             XenotypeDef evolutionXeno = null;
-            if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f)
+            // Ролл всегда делается, чтобы не сдвигать ГСЧ; при достижении лимита видов гибрид не создаётся
+            if (ModsConfig.BiotechActive && MoreFactionsMod.settings.generateHybrids && Rand.Value < MoreFactionsMod.settings.hybridSpawnChance / 100f
+                && MF_XenotypeUtility.HasXenotypeSlot(newFaction))
             {
                 evolutionXeno = MF_XenotypeUtility.AssignEvolutionaryXenotype(newFaction, parentXenos);
                 MF_XenotypeUtility.SetFactionXenotype(newFaction, evolutionXeno, true);
