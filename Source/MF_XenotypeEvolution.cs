@@ -81,7 +81,7 @@ namespace MoreFactions
         public Dictionary<int, MF_XenoSnapshot> sets = new Dictionary<int, MF_XenoSnapshot>();
         public int cycleCount;
 
-        // FactionID -> единственный изначальный вид однородной фракции (пусто, если видов было несколько)
+        // FactionID -> стартовые виды фракции через '|' (записываются один раз, в первом цикле)
         public Dictionary<int, string> nativeXenos = new Dictionary<int, string>();
 
         public void ExposeData()
@@ -117,10 +117,16 @@ namespace MoreFactions
                 if (snap.xenos.Count == 0 && snap.baselinerChance <= 0f) sets.Remove(key);
             }
 
-            // Абориген, чей деф исчез, больше не получает бонус
-            foreach (var key in nativeXenos.Where(kv => !string.IsNullOrEmpty(kv.Value) && DefDatabase<XenotypeDef>.GetNamedSilentFail(kv.Value) == null)
-                         .Select(kv => kv.Key).ToList())
-                nativeXenos.Remove(key);
+            // Виды аборигенов, чей деф исчез (отключили мод), больше не получают бонус
+            const char separator = '|';
+            foreach (var key in nativeXenos.Keys.ToList())
+            {
+                var kept = nativeXenos[key].Split(separator)
+                    .Where(name => !string.IsNullOrEmpty(name) && DefDatabase<XenotypeDef>.GetNamedSilentFail(name) != null)
+                    .Distinct().ToList();
+                if (kept.Count == 0) nativeXenos.Remove(key);
+                else nativeXenos[key] = string.Join(separator.ToString(), kept);
+            }
         }
     }
 
@@ -133,6 +139,7 @@ namespace MoreFactions
     {
         private const float ExtinctBelow = 0.01f; // 1%
         private const float Epsilon = 0.0005f;
+        private const char NativeSeparator = '|';
 
         // Исходные xenotypeSet сторонних дефов (снимаются на старте, до загрузки любого сейва)
         private static Dictionary<string, MF_XenoSnapshot> originalSets = new Dictionary<string, MF_XenoSnapshot>();
@@ -332,9 +339,9 @@ namespace MoreFactions
 
                     var current = original;
                     XenotypeDef migrantKind = null;
-                    // Изначальный вид однородной фракции запоминаем один раз - дальше он получает бонус аборигена
+                    // Стартовые виды запоминаем один раз - дальше они получают бонус аборигена
                     if (!state.nativeXenos.ContainsKey(faction.loadID))
-                        state.nativeXenos[faction.loadID] = original.Count == 1 ? original[0].Key.defName : "";
+                        state.nativeXenos[faction.loadID] = string.Join("|", original.Select(x => x.Key.defName).Distinct());
 
                     // Миграция: во фракцию с шансом приходит один вид из состава других живых фракций мира
                     if (MoreFactionsMod.settings.evolutionMigrationChance > 0
@@ -371,11 +378,13 @@ namespace MoreFactions
                         scores[e.Key] = ScoreXenotype(faction, e.Key, avgTemp, avgPollution);
                     }
 
-                    // Бонус аборигена: единственный изначальный вид фракции каждый цикл получает +1
-                    if (state.nativeXenos.TryGetValue(faction.loadID, out string native) && !string.IsNullOrEmpty(native))
+                    // Бонус аборигена: один стартовый вид получает +1, несколько - по +0.5 каждому
+                    if (state.nativeXenos.TryGetValue(faction.loadID, out string natives) && !string.IsNullOrEmpty(natives))
                     {
+                        var nativeList = natives.Split(NativeSeparator).ToList();
+                        float nativeBonus = nativeList.Count == 1 ? 1f : 0.5f;
                         foreach (var xeno in scores.Keys.ToList())
-                            if (xeno.defName == native) scores[xeno] += 1f;
+                            if (nativeList.Contains(xeno.defName)) scores[xeno] += nativeBonus;
                     }
                     
                     // Потери в боях: -0.5 за каждую погибшую пешку вида (без потолка; сдвиг доли ограничен настройкой)
